@@ -1,38 +1,58 @@
 {
-  "name": "backend",
+  "name": "back-office-backend",
   "version": "1.0.0",
+  "description": "Back Office API Server with Express, TypeScript, PostgreSQL, and Prisma",
   "main": "dist/index.js",
   "scripts": {
-    "dev": "nodemon src/index.ts",
+    "dev": "nodemon --exec \"node -r tsconfig-paths/register -r ts-node/register src/index.ts\"",
     "build": "tsc",
-    "start": "node dist/index.js",
+    "start": "node -r tsconfig-paths/register dist/index.js",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:reset": "prisma migrate reset",
+    "db:seed": "node -r tsconfig-paths/register -r ts-node/register src/scripts/seed.ts",
+    "db:studio": "prisma studio",
     "db:up": "docker-compose up -d postgres",
     "db:down": "docker-compose down",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "type-check": "tsc --noEmit",
+    "lint": "eslint src/**/*.ts",
+    "lint:fix": "eslint src/**/*.ts --fix"
   },
   "keywords": [
     "express",
     "typescript",
     "postgresql",
+    "prisma",
     "rest-api"
   ],
   "author": "",
-  "license": "ISC",
-  "description": "Express REST API with TypeScript and PostgreSQL",
+  "license": "MIT",
   "dependencies": {
-    "express": "^4.18.2",
-    "pg": "^8.11.3",
+    "@prisma/client": "^5.9.1",
+    "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
+    "dotenv": "^16.4.1",
+    "express": "^4.18.2",
+    "express-rate-limit": "^7.1.5",
     "helmet": "^7.1.0",
-    "dotenv": "^16.3.1"
+    "jsonwebtoken": "^9.0.2",
+    "zod": "^3.22.4"
   },
   "devDependencies": {
-    "@types/express": "^4.17.21",
-    "@types/node": "^20.10.0",
-    "@types/pg": "^8.10.9",
+    "@types/bcryptjs": "^2.4.6",
     "@types/cors": "^2.8.17",
-    "typescript": "^5.3.2",
-    "nodemon": "^3.0.2",
-    "ts-node": "^10.9.1"
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.5",
+    "@types/node": "^20.11.17",
+    "@typescript-eslint/eslint-plugin": "^6.21.0",
+    "@typescript-eslint/parser": "^6.21.0",
+    "eslint": "^8.56.0",
+    "nodemon": "^3.0.3",
+    "prisma": "^5.9.1",
+    "ts-node": "^10.9.2",
+    "tsconfig-paths": "^4.2.0",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.3"
   }
 }

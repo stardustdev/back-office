@@ -1,33 +1,99 @@
 import { Request, Response, NextFunction } from 'express';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
+import { ZodError } from 'zod';
+import { ApiResponse } from '@/types';
 
-export interface AppError extends Error {
-  statusCode?: number;
-  isOperational?: boolean;
+export class AppError extends Error {
+  public statusCode: number;
+  public isOperational: boolean;
+
+  constructor(message: string, statusCode: number) {
+    super(message);
+    this.statusCode = statusCode;
+    this.isOperational = true;
+
+    Error.captureStackTrace(this, this.constructor);
+  }
 }
 
 export const errorHandler = (
-  err: AppError,
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  const statusCode = err.statusCode || 500;
-  const message = err.message || 'Internal Server Error';
+  error: Error,
+  _req: Request,
+  res: Response<ApiResponse>,
+  _next: NextFunction
+): void => {
+  let statusCode = 500;
+  let message = 'Internal server error';
 
-  console.error(`Error ${statusCode}: ${message}`);
-  console.error(err.stack);
+  // Prisma errors
+  if (error instanceof PrismaClientKnownRequestError) {
+    switch (error.code) {
+      case 'P2002':
+        statusCode = 409;
+        message = 'Resource already exists';
+        break;
+      case 'P2025':
+        statusCode = 404;
+        message = 'Resource not found';
+        break;
+      case 'P2003':
+        statusCode = 400;
+        message = 'Foreign key constraint failed';
+        break;
+      default:
+        statusCode = 400;
+        message = 'Database operation failed';
+    }
+  }
 
-  res.status(statusCode).json({
-    success: false,
-    error: {
+  // Zod validation errors
+  if (error instanceof ZodError) {
+    statusCode = 400;
+    message = 'Validation error';
+    const validationErrors = error.errors.map((err) => ({
+      field: err.path.join('.'),
+      message: err.message,
+    }));
+
+    res.status(statusCode).json({
+      success: false,
       message,
-      ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
-    },
-  });
-};
+      error: 'Validation failed',
+      data: validationErrors,
+    });
+    return;
+  }
 
-export const asyncHandler =
-  (fn: (req: Request, res: Response, next: NextFunction) => Promise<any>) =>
-  (req: Request, res: Response, next: NextFunction): void => {
-    Promise.resolve(fn(req, res, next)).catch(next);
+  // Custom app errors
+  if (error instanceof AppError) {
+    statusCode = error.statusCode;
+    message = error.message;
+  }
+
+  // JWT errors
+  if (error.name === 'JsonWebTokenError') {
+    statusCode = 401;
+    message = 'Invalid token';
+  }
+
+  if (error.name === 'TokenExpiredError') {
+    statusCode = 401;
+    message = 'Token expired';
+  }
+
+  // Log error in development
+  if (process.env.NODE_ENV === 'development') {
+    console.error('Error:', error);
+  }
+
+  const response: ApiResponse = {
+    success: false,
+    message,
   };
+
+  if (process.env.NODE_ENV === 'development') {
+    response.error = error.message;
+  }
+
+  res.status(statusCode).json(response);
+};

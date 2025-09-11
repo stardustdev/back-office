@@ -2,23 +2,35 @@ version: '3.8'
 
 services:
   postgres:
-    image: postgres:15-alpine
-    container_name: back-office-postgres
+    image: postgres:16-alpine
+    container_name: back_office_postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: back_office_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password123
     ports:
-      - '5433:5432'
+      - '5432:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres -d back_office_db']
-      interval: 30s
-      timeout: 10s
-      retries: 5
+    networks:
+      - back_office_network
+
+  adminer:
+    image: adminer:latest
+    container_name: back_office_adminer
+    restart: unless-stopped
+    ports:
+      - '8080:8080'
+    networks:
+      - back_office_network
+    depends_on:
+      - postgres
 
 volumes:
   postgres_data:
+
+networks:
+  back_office_network:
+    driver: bridge

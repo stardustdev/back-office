@@ -1,0 +1,75 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN      // level 4
+  MANAGER    // level 3
+  SUPERVISOR // level 2
+  USER       // level 1
+}
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique
+  name      String
+  password  String   // hashed value
+  role      UserRole
+  group_id  String?  @db.Uuid
+  team_id   String?  @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @updatedAt @db.Timestamptz(6)
+
+  // Relations
+  group      Group? @relation("GroupUsers", fields: [group_id], references: [id], onDelete: SetNull)
+  team       Team?  @relation("TeamUsers", fields: [team_id], references: [id], onDelete: SetNull)
+  
+  // Manager relation (one-to-one with Group)
+  managed_group Group? @relation("GroupManager")
+  
+  // Supervisor relation (one-to-one with Team)
+  supervised_team Team? @relation("TeamSupervisor")
+
+  @@map("users")
+}
+
+model Group {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @unique
+  manager_id String   @unique @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @updatedAt @db.Timestamptz(6)
+
+  // Relations
+  manager User   @relation("GroupManager", fields: [manager_id], references: [id], onDelete: Cascade)
+  users   User[] @relation("GroupUsers")
+  teams   Team[]
+
+  @@map("groups")
+}
+
+model Team {
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String
+  group_id      String   @db.Uuid
+  supervisor_id String   @unique @db.Uuid
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime @updatedAt @db.Timestamptz(6)
+
+  // Relations
+  group      Group  @relation(fields: [group_id], references: [id], onDelete: Cascade)
+  supervisor User   @relation("TeamSupervisor", fields: [supervisor_id], references: [id], onDelete: Cascade)
+  users      User[] @relation("TeamUsers")
+
+  // Ensure team names are unique within a group
+  @@unique([name, group_id])
+  @@map("teams")
+}
